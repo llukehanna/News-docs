@@ -23,7 +23,7 @@ Screenshots from 12 December 2026. The headlines and photos belong to their outl
 
 One pass of the pipeline runs every 30 minutes:
 
-1. **Ingest.** About ninety feeds: RSS, news-search queries and sections, five ESPN news APIs, insider posts from Bluesky, syndicated copies of outlet stories, and newsletters received by email.
+1. **Ingest.** About ninety feeds: RSS, news-search queries and sections, five ESPN news APIs, insider posts from Bluesky, and syndicated copies of outlet stories.
 2. **Triage and cluster.** A small model triages each item. Embeddings and a model check decide which story it belongs to. Reprints of one wire story are grouped into a chain, so twenty reprints count once.
 3. **Rank.** Independent coverage, with diminishing returns, × relevance to the reader profile × freshness (decaying over 18 hours), plus a bonus for coverage in the last 6 hours. A clickbait source counts half.
 4. **Write.** A small model extracts claims, each with the source quote it rests on. A larger model writes the summary from those claims only, and every sentence must cite the ones it uses. Each sentence then passes deterministic checks (numbers, quotes, banned words) before a verifier judges it against only the quotes it cites. A failing sentence gets one repair attempt; one still unsupported is dropped. A story left with fewer than two sentences falls back to a plain list of its top claims.
@@ -48,7 +48,6 @@ Over its first full day the app spent $3.24 on models, including 114 summaries f
 | **Postgres on Neon** (free plan, pgvector) | All state, through Drizzle. The compute sleeps after 5 idle minutes and the plan allows 100 compute-hours a month, so the jobs are batched into one tick that wakes it as rarely as possible. |
 | **Scheduler Worker** (shared, separate repository) | Holds the schedules and calls each job route, because Vercel Hobby crons run once a day and Cloudflare's free plan allows 5 cron triggers per account. |
 | **Fast-lane Worker** (`workers/fast-lane`) | Polls ESPN news, transactions and the scoreboard every 2 minutes without touching the database, plus the Bluesky insiders' feeds, and forwards only new events. Also fires the morning release of alerts held overnight. |
-| **Email Worker** (`workers/newsletter-in`) | Receives subscribed newsletters, checks the sender's authentication, splits each issue into story sections and posts them to the app. Raw messages are never stored. |
 | **Drive Worker** (`workers/drive`) | Speaks a morning audio briefing, written and checked by the app, with Workers AI text-to-speech and serves it as a private podcast feed. |
 | **Cloudflare Workers AI** | Embeddings for clustering. |
 | **Vercel Cron** | One daily dead-man check, so a stopped scheduler is still noticed. |
@@ -78,14 +77,14 @@ The stories stage fans out one request per story, so each write-up gets its own 
 
 - Unit, route and component tests run with Vitest against PGlite in memory, so no database or secrets are needed. Schema migrations are applied to that in-memory database, the same ones that run in production.
 - Pull requests run the typecheck, lint and the tests affected by the change. The full suite runs on demand.
-- The last recorded full run passed 3,421 tests across 286 files (12 December 2026). The main branch now tracks 311 test files and 38 schema migrations.
+- The last recorded full run passed 3,421 tests across 286 files. The main branch now tracks 339 test files and 38 schema migrations.
 - Evaluation scripts run the production code on exported production stories in an in-memory database and grade the results with a judge model against a rubric: summaries and headlines, the breaking-alert gate against a calibration set, and the "Why it matters" line. That line is gated on what the reader sees: at least 90% of shown lines must pass, with no fabricated line, tuned on one split of stories and confirmed on a held-out one.
 
 An audit of ten stories in production, 67 sentences, found no fabricated fact. The same audit found most summaries weak on completeness: they say less than the coverage supports.
 
 ## Status
 
-Live for one reader, behind a sign-in, and in active development. The first version was built and shipped over 11 and 12 December 2026.
+Live for one reader, behind a sign-in, and in active development.
 
 - **Live:** the core pipeline, the nightly editor's pass, cards on the people and teams in a story, highlight clips, prediction-market odds and the rumor board.
 - **Next:** summaries that say as much as the coverage supports, and a rebuilt "Why it matters" line gated on its evaluation set.
